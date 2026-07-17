@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Engine Room</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0e17;
+    color: #e8e0d4;
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .control-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 1.2rem;
+    background: #111827;
+    border-bottom: 1px solid rgba(212, 165, 49, 0.12);
+    flex-shrink: 0;
+    -webkit-app-region: drag;
+  }
+
+  .control-bar > * {
+    -webkit-app-region: no-drag;
+  }
+
+  .status-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .status-light {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+  }
+
+  .status-light.online {
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+  }
+
+  .status-light.offline {
+    background: #c0392b;
+    box-shadow: 0 0 8px rgba(192, 57, 43, 0.6);
+  }
+
+  .status-text {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    min-width: 55px;
+  }
+
+  .status-text.online { color: #22c55e; }
+  .status-text.offline { color: #c0392b; }
+
+  .btn-group {
+    display: flex;
+    gap: 0.4rem;
+    margin-left: 0.5rem;
+  }
+
+  .ctrl-btn {
+    padding: 5px 14px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .ctrl-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .ctrl-btn.start {
+    background: rgba(34, 197, 94, 0.12);
+    color: #22c55e;
+    border-color: rgba(34, 197, 94, 0.25);
+  }
+
+  .ctrl-btn.start:hover:not(:disabled) {
+    background: rgba(34, 197, 94, 0.22);
+  }
+
+  .ctrl-btn.stop {
+    background: rgba(192, 57, 43, 0.12);
+    color: #c0392b;
+    border-color: rgba(192, 57, 43, 0.25);
+  }
+
+  .ctrl-btn.stop:hover:not(:disabled) {
+    background: rgba(192, 57, 43, 0.22);
+  }
+
+  .spacer { flex: 1; }
+
+  .app-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #d4a531;
+    letter-spacing: 0.5px;
+    -webkit-app-region: drag;
+  }
+
+  .server-info {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.7rem;
+  }
+
+  .info-item {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .info-label {
+    color: #5c534a;
+    text-transform: uppercase;
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .info-value {
+    color: #e8e0d4;
+  }
+
+  .info-addr {
+    color: #d4a531;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+
+  .info-addr:hover {
+    color: #e6b84a;
+    text-decoration: underline;
+  }
+
+  .addr-sep {
+    color: #5c534a;
+    margin: 0 0.1rem;
+  }
+
+  .dashboard-frame {
+    flex: 1;
+    border: none;
+    width: 100%;
+    background: #0a0e17;
+  }
+
+  .offline-splash {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    color: #5c534a;
+  }
+
+  .offline-splash .big-icon {
+    font-size: 3rem;
+    opacity: 0.5;
+  }
+
+  .offline-splash .msg {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .offline-splash .hint {
+    font-size: 0.8rem;
+    color: #3d3630;
+  }
+</style>
+</head>
+<body>
+
+<div class="control-bar">
+  <span class="app-title">ENGINE ROOM</span>
+  <div class="spacer"></div>
+  <div class="server-info" id="serverInfo" style="display:none;">
+    <div class="info-item">
+      <span class="info-label">Session</span>
+      <span class="info-value" id="sessionUptime">—</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Total Uptime</span>
+      <span class="info-value" id="totalUptime">—</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Addresses</span>
+      <span id="addresses">—</span>
+    </div>
+  </div>
+  <div class="status-group">
+    <div class="status-light offline" id="statusLight"></div>
+    <span class="status-text offline" id="statusText">OFFLINE</span>
+  </div>
+  <div class="btn-group">
+    <button class="ctrl-btn start" id="startBtn" onclick="handleStart()">Start</button>
+    <button class="ctrl-btn stop" id="stopBtn" onclick="handleStop()" disabled>Stop</button>
+    <button class="ctrl-btn stop" id="restartBtn" onclick="handleRestart()" disabled>Restart</button>
+  </div>
+</div>
+
+<div class="offline-splash" id="offlineSplash">
+  <div class="big-icon">⚓</div>
+  <div class="msg">Server is not running</div>
+  <div class="hint">Click Start to launch the SeaFlix server</div>
+</div>
+
+<iframe class="dashboard-frame" id="dashboardFrame" style="display:none;"></iframe>
+
+<script>
+  const $light = document.getElementById('statusLight');
+  const $text = document.getElementById('statusText');
+  const $startBtn = document.getElementById('startBtn');
+  const $stopBtn = document.getElementById('stopBtn');
+  const $frame = document.getElementById('dashboardFrame');
+  const $splash = document.getElementById('offlineSplash');
+  const $serverInfo = document.getElementById('serverInfo');
+  const $sessionUptime = document.getElementById('sessionUptime');
+  const $totalUptime = document.getElementById('totalUptime');
+  const $addrs = document.getElementById('addresses');
+
+  let isOnline = false;
+  let dashboardLoaded = false;
+  let serverStartedAt = 0;
+  let totalUptimeBase = 0; // cumulative uptime from prior sessions (seconds)
+  let sseConnection = null;
+  let uptimeInterval = null;
+  let startTimeoutHandle = null;
+
+  function formatDuration(totalSecs) {
+    const d = Math.floor(totalSecs / 86400);
+    const h = Math.floor((totalSecs % 86400) / 3600);
+    const m = Math.floor((totalSecs % 3600) / 60);
+    const s = totalSecs % 60;
+    if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
+    if (h > 0) return h + 'h ' + m + 'm ' + s + 's';
+    return m + 'm ' + s + 's';
+  }
+
+  function connectSSE(port) {
+    if (sseConnection) { sseConnection.close(); sseConnection = null; }
+    if (uptimeInterval) { clearInterval(uptimeInterval); uptimeInterval = null; }
+
+    const es = new EventSource('http://127.0.0.1:' + port + '/dashboard/events');
+
+    es.onmessage = function(e) {
+      const data = JSON.parse(e.data);
+      if (data.type === 'init') {
+        serverStartedAt = data.serverStartedAt || 0;
+        totalUptimeBase = data.totalUptime || 0;
+        const addrs = data.addresses || [];
+
+        // Show uptime — ticks every second
+        if (serverStartedAt) {
+          if (uptimeInterval) clearInterval(uptimeInterval);
+          // totalUptimeBase already includes current session elapsed at time of init
+          // We just need to tick both forward from serverStartedAt
+          var currentSessionAtInit = Math.floor((Date.now() - serverStartedAt) / 1000);
+          var priorUptime = Math.max(0, totalUptimeBase - currentSessionAtInit);
+          function tickUptime() {
+            var sessionSecs = Math.floor((Date.now() - serverStartedAt) / 1000);
+            $sessionUptime.textContent = formatDuration(sessionSecs);
+            $totalUptime.textContent = formatDuration(Math.floor(priorUptime) + sessionSecs);
+          }
+          tickUptime();
+          uptimeInterval = setInterval(tickUptime, 1000);
+        }
+
+        // Show addresses
+        if (addrs.length > 0) {
+          $addrs.innerHTML = addrs.map(function(addr) {
+            return '<span class="info-addr" data-addr="' + addr + '">' + addr + '</span>';
+          }).join('<span class="addr-sep">·</span>');
+          $addrs.querySelectorAll('.info-addr').forEach(function(el) {
+            el.onclick = function() { navigator.clipboard.writeText(el.dataset.addr); };
+          });
+        }
+
+        $serverInfo.style.display = 'flex';
+      }
+      if (data.type === 'speed' && data.sample) {
+        var streams = data.sample.activeStreams || 0;
+        var mbps = data.sample.bytesPerSec ? (data.sample.bytesPerSec / 1000000).toFixed(1) : '0';
+        var title = 'Engine Room';
+        if (streams > 0) {
+          title += ' \u2014 ' + streams + (streams === 1 ? ' stream' : ' streams');
+          title += ', ' + mbps + ' MB/s';
+        }
+        window.engineRoom.setTitle(title);
+      }
+    };
+
+    es.onerror = function() { es.close(); };
+    sseConnection = es;
+  }
+
+  function disconnectSSE() {
+    if (sseConnection) { sseConnection.close(); sseConnection = null; }
+    if (uptimeInterval) { clearInterval(uptimeInterval); uptimeInterval = null; }
+    serverStartedAt = 0;
+    $serverInfo.style.display = 'none';
+  }
+
+  function updateUI(online) {
+    const changed = isOnline !== online;
+    if (online && startTimeoutHandle) {
+      clearTimeout(startTimeoutHandle);
+      startTimeoutHandle = null;
+    }
+    isOnline = online;
+
+    $light.className = 'status-light ' + (online ? 'online' : 'offline');
+    $text.className = 'status-text ' + (online ? 'online' : 'offline');
+    $text.textContent = online ? 'ONLINE' : 'OFFLINE';
+    $text.style.color = '';
+
+    $startBtn.disabled = online;
+    $stopBtn.disabled = !online;
+    document.getElementById('restartBtn').disabled = !online;
+
+    if (online && !dashboardLoaded) {
+      window.engineRoom.getPort().then(port => {
+        $frame.src = 'http://127.0.0.1:' + port + '/dashboard';
+        $frame.style.display = 'block';
+        $splash.style.display = 'none';
+        dashboardLoaded = true;
+        connectSSE(port);
+      });
+    } else if (online && dashboardLoaded && changed) {
+      $frame.contentWindow.location.reload();
+      $frame.style.display = 'block';
+      $splash.style.display = 'none';
+      window.engineRoom.getPort().then(port => connectSSE(port));
+    } else if (!online) {
+      $frame.style.display = 'none';
+      $splash.style.display = 'flex';
+      dashboardLoaded = false;
+      disconnectSSE();
+    }
+  }
+
+  function handleStart() {
+    $startBtn.disabled = true;
+    $text.textContent = 'STARTING...';
+    $text.className = 'status-text';
+    $text.style.color = '#d4a531';
+    window.engineRoom.startServer();
+
+    startTimeoutHandle = setTimeout(function() {
+      startTimeoutHandle = null;
+      if (!isOnline) {
+        $startBtn.disabled = false;
+        $text.textContent = 'OFFLINE';
+        $text.className = 'status-text offline';
+        $text.style.color = '';
+      }
+    }, 30000);
+  }
+
+  function handleStop() {
+    $stopBtn.disabled = true;
+    $text.textContent = 'STOPPING...';
+    $text.className = 'status-text';
+    $text.style.color = '#d4a531';
+    window.engineRoom.stopServer();
+
+    setTimeout(function() {
+      if (isOnline) {
+        $stopBtn.disabled = false;
+        $text.textContent = 'ONLINE';
+        $text.className = 'status-text online';
+        $text.style.color = '';
+      }
+    }, 15000);
+  }
+
+  function handleRestart() {
+    document.getElementById('restartBtn').disabled = true;
+    $stopBtn.disabled = true;
+    $text.textContent = 'RESTARTING...';
+    $text.className = 'status-text';
+    $text.style.color = '#d4a531';
+    window.engineRoom.restartServer();
+  }
+
+  window.engineRoom.onServerStatus((up) => {
+    $text.style.color = '';
+    updateUI(up);
+  });
+
+  window.engineRoom.checkServerNow().then(up => updateUI(up));
+</script>
+</body>
+</html>

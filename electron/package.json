@@ -1,0 +1,48 @@
+{
+  "name": "seaflix",
+  "version": "1.0.0",
+  "description": "Browse your local movie & TV collection",
+  "main": "main.js",
+  "author": "SeaFlix",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.seaflix.app",
+    "productName": "SeaFlix",
+    "directories": {
+      "output": "../dist-electron"
+    },
+    "extraResources": [
+      {
+        "from": "../build-pkg",
+        "to": "sea-flix"
+      },
+      {
+        "from": "../bin",
+        "to": "ffmpeg",
+        "filter": [
+          "ffmpeg.exe",
+          "ffprobe.exe"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "files": [
+      "main.js"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^41.9.2",
+    "electron-builder": "^26.15.3"
+  }
+}

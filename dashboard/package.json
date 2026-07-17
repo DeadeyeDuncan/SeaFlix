@@ -1,0 +1,12 @@
+{
+  "name": "seaflix-engine-room",
+  "version": "1.0.0",
+  "description": "SeaFlix Engine Room - Server Dashboard",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^41.0.3"
+  }
+}

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SeaFlix — Engine Room</title>
+<link rel="stylesheet" href="/dashboard/dashboard.css">
+</head>
+<body>
+
+<div class="stale-banner" id="staleBanner">
+  ⚠ Dashboard connection lost — data may be stale
+  <button onclick="location.reload()">Reload</button>
+</div>
+<div class="error-modal-overlay" id="errorModal" onclick="if(event.target===this)compressHideError()">
+  <div class="error-modal">
+    <div class="error-modal-title">FFmpeg Error</div>
+    <div class="error-modal-body" id="errorModalBody"></div>
+    <div class="error-modal-actions">
+      <button class="compress-btn" onclick="navigator.clipboard.writeText(document.getElementById('errorModalBody').textContent)">Copy</button>
+      <button class="compress-btn" onclick="compressHideError()">Close</button>
+    </div>
+  </div>
+</div>
+<div class="settings-toast" id="settingsToast">✓ Saved</div>
+
+<!-- Ocean video background -->
+<video id="bgVideo" autoplay loop muted playsinline preload="auto"
+  style="position:fixed;top:0;left:0;width:100vw;height:100vh;object-fit:cover;z-index:-2;pointer-events:none;">
+  <source src="/assets/Water.mp4" type="video/mp4">
+</video>
+<!-- Darkening overlay — heavier than main app for dashboard readability -->
+<div style="position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg, rgba(5,10,20,0.55) 0%, rgba(10,14,23,0.70) 40%, rgba(10,14,23,0.82) 70%, rgba(10,14,23,0.90) 100%);">
+</div>
+<!-- Vignette overlay -->
+<div style="position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 40%, rgba(5,10,20,0.45) 100%);">
+</div>
+
+<div class="quick-links">
+  <span class="ql-label">Quick Links</span>
+  <a href="#" onclick="qlCopy(&#39;http://localhost:3000&#39;,this);return false">&#127968; localhost:3000</a>
+  <a href="#" onclick="qlCopy(&#39;http://localhost:3001&#39;,this);return false">&#9881; API :3001</a>
+  <a href="/settings" target="_top">&#9881; Settings</a>
+</div>
+
+<div class="grid">
+  <!-- Stats row -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Current Speed</div>
+      <div class="stat-value" id="currentSpeed">0</div>
+      <div class="stat-unit" id="speedUnit">MB/s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Peak Speed</div>
+      <div class="stat-value" id="peakSpeed">0</div>
+      <div class="stat-unit" id="peakUnit">MB/s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Session Sent</div>
+      <div class="stat-value" id="sessionSent">0</div>
+      <div class="stat-unit" id="sessionUnit">B</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">All-Time Sent</div>
+      <div class="stat-value" id="totalSent">0</div>
+      <div class="stat-unit" id="totalUnit">B</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Active Streams</div>
+      <div class="stat-value" id="activeCount">0</div>
+      <div class="stat-unit">streams</div>
+    </div>
+  </div>
+
+  <!-- Speed graph -->
+  <div class="card graph-card">
+    <div class="graph-header">
+      <div class="card-title"><span class="icon">📈</span> Throughput</div>
+      <div class="timescale-btns" id="timescaleBtns">
+        <button data-seconds="30">30s</button>
+        <button data-seconds="60" class="active">1m</button>
+        <button data-seconds="120">2m</button>
+        <button data-seconds="300">5m</button>
+        <button data-seconds="900">15m</button>
+        <button data-seconds="1800">30m</button>
+        <button data-seconds="3600">1h</button>
+        <button data-seconds="21600">6h</button>
+        <button data-seconds="43200">12h</button>
+        <button data-seconds="86400">24h</button>
+      </div>
+    </div>
+    <canvas id="speedCanvas"></canvas>
+  </div>
+
+  <!-- Active streams -->
+  <div class="card streams-card">
+    <div class="card-title"><span class="icon">🎬</span> Active Streams</div>
+    <div class="stream-list" id="streamList">
+      <div class="no-streams">All quiet on the high seas...</div>
+    </div>
+  </div>
+
+  <!-- System resources -->
+  <div class="card system-card">
+    <div class="card-title"><span class="icon">🖥️</span> Server Resources</div>
+    <div class="system-gauges" id="systemGauges">
+      <div class="gauge-row">
+        <div class="gauge-header">
+          <span class="gauge-label">Server CPU</span>
+          <span class="gauge-value" id="nodeCpuValue">—</span>
+        </div>
+        <div class="gauge-bar-bg"><div class="gauge-bar-fill color-green" id="nodeCpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-header">
+          <span class="gauge-label">Server Memory</span>
+          <span class="gauge-value" id="nodeMemValue">—</span>
+        </div>
+        <div class="gauge-bar-bg"><div class="gauge-bar-fill color-accent" id="nodeMemBar" style="width:0%"></div></div>
+        <div class="system-detail"><span id="nodeMemDetail"></span></div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-header">
+          <span class="gauge-label">GPU <span id="gpuLabel" style="opacity:0.5">(FFmpeg)</span></span>
+          <span class="gauge-value" id="gpuValue">—</span>
+        </div>
+        <div class="gauge-bar-bg"><div class="gauge-bar-fill color-purple" id="gpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-header">
+          <span class="gauge-label">System CPU</span>
+          <span class="gauge-value" id="cpuValue">—</span>
+        </div>
+        <div class="gauge-bar-bg"><div class="gauge-bar-fill color-green" id="cpuBar" style="width:0%"></div></div>
+        <div class="system-detail" style="color:var(--text-muted);font-size:clamp(0.45rem,0.55vw,0.5rem)">overall machine usage</div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-header">
+          <span class="gauge-label">System Memory</span>
+          <span class="gauge-value" id="memValue">—</span>
+        </div>
+        <div class="gauge-bar-bg"><div class="gauge-bar-fill color-accent" id="memBar" style="width:0%"></div></div>
+        <div class="system-detail"><span id="memDetail"></span></div>
+      </div>
+      <div class="ffmpeg-status">
+        <div class="ffmpeg-dot" id="ffmpegDot"></div>
+        <span>FFmpeg: <strong id="ffmpegCount">0</strong> active</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live log -->
+  <div class="card log-card">
+    <div class="card-title"><span class="icon">📋</span> Server Log</div>
+    <div class="log-container" id="logContainer"></div>
+  </div>
+
+  <!-- Popularity -->
+  <div class="card popularity-card">
+    <div class="card-title"><span class="icon">🏴‍☠️</span> Most Watched</div>
+    <div class="pop-scroll" id="popScroll">
+      <div class="pop-empty">No watch history yet</div>
+    </div>
+  </div>
+
+  <!-- Server Control -->
+  <div class="card control-card">
+    <div class="card-title"><span class="icon">⚙️</span> Server Control</div>
+    <div class="control-grid">
+      <div class="control-item">
+        <div class="control-item-label">Session Uptime</div>
+        <div class="control-item-value" id="ctrlSessionUptime">—</div>
+      </div>
+      <div class="control-item">
+        <div class="control-item-label">Total Uptime</div>
+        <div class="control-item-value" id="ctrlTotalUptime">—</div>
+      </div>
+      <div class="control-item">
+        <div class="control-item-label">Disk Used</div>
+        <div class="control-item-value" id="ctrlDiskUsed">—</div>
+      </div>
+      <div class="control-item">
+        <div class="control-item-label">Disk Free</div>
+        <div class="control-item-value" id="ctrlDiskFree">—</div>
+      </div>
+    </div>
+    <div class="control-actions">
+      <button class="ctrl-btn primary" onclick="ctrlRescan()">Rescan Library</button>
+      <button class="ctrl-btn" onclick="ctrlClearCache()">Clear Cache</button>
+      <button class="ctrl-btn danger" onclick="ctrlRestart()">Restart Server</button>
+    </div>
+  </div>
+
+  <!-- Health & Settings -->
+  <div class="card">
+    <div class="card-title"><span class="icon">🩺</span> Health & Settings</div>
+    <div class="health-list" id="healthList">
+      <div class="client-empty">Loading...</div>
+    </div>
+    <div style="margin-top:clamp(0.4rem,0.6vw,0.6rem)">
+      <div class="schedule-row">
+        <label>Auto Scan</label>
+        <button class="schedule-toggle" id="scheduleToggle" onclick="ctrlToggleSchedule()"></button>
+        <span style="color:var(--text-dim)">every</span>
+        <input class="bandwidth-input" id="scheduleHours" type="number" min="1" max="168" value="6" style="width:3.5em" onchange="ctrlUpdateSchedule()">
+        <span class="bandwidth-unit">hours</span>
+      </div>
+      <div class="bandwidth-row">
+        <label>Per-Stream Limit</label>
+        <input class="bandwidth-input" id="bwPerStream" type="number" min="0" step="1" value="0" onchange="ctrlUpdateBandwidth()">
+        <span class="bandwidth-unit">Mbps (0 = unlimited)</span>
+      </div>
+      <div class="bandwidth-row">
+        <label>Total Limit</label>
+        <input class="bandwidth-input" id="bwTotal" type="number" min="0" step="1" value="0" onchange="ctrlUpdateBandwidth()">
+        <span class="bandwidth-unit">Mbps (0 = unlimited)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connected Clients -->
+  <div class="card">
+    <div class="card-title"><span class="icon">👥</span> Connected Clients</div>
+    <div class="clients-list" id="clientsList">
+      <div class="client-empty">No clients connected</div>
+    </div>
+  </div>
+
+  <!-- Recently Added Manager -->
+  <div class="card cw-card">
+    <div class="cw-header">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="card-title"><span class="icon">🆕</span> Recently Added</div>
+        <button class="cw-remove" style="font-size:0.52rem" onclick="raHideAll()">Hide All</button>
+      </div>
+    </div>
+    <div class="cw-list" id="recentList">
+      <div class="cw-empty">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Continue Watching Manager -->
+  <div class="card cw-card">
+    <div class="cw-header">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="card-title"><span class="icon">▶️</span> Continue Watching</div>
+        <button class="cw-remove" style="font-size:0.52rem" onclick="cwRemoveAll()">Remove All</button>
+      </div>
+    </div>
+    <div class="cw-list" id="cwList">
+      <div class="cw-empty">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Next Up Manager -->
+  <div class="card cw-card">
+    <div class="cw-header">
+      <div class="card-title"><span class="icon">⏭️</span> Next Up</div>
+    </div>
+    <div class="cw-list" id="nuList">
+      <div class="cw-empty">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Library Optimizer -->
+  <div class="card compress-card">
+    <div class="compress-header">
+      <div class="card-title"><span class="icon">📦</span> Library Optimizer</div>
+      <div class="compress-actions" id="compressActions">
+        <button class="compress-btn primary" id="btnScan" onclick="compressScan()">Scan Library</button>
+        <button class="compress-btn primary" id="btnEnqueueAll" onclick="compressEnqueueAll()" style="display:none">Compress All</button>
+        <button class="compress-btn danger" id="btnCancelAll" onclick="compressCancelAll()" style="display:none">Cancel All</button>
+      </div>
+    </div>
+    <div class="compress-body" id="compressBody">
+      <div class="compress-empty">Click <strong>Scan Library</strong> to analyze your media files for compression opportunities.</div>
+    </div>
+  </div>
+</div>
+
+<script src="/dashboard/dashboard.js"></script>
+</body>
+</html>

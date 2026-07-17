@@ -1,0 +1,25 @@
+node_modules/
+dist/
+dist-electron/
+build-pkg/
+.env
+*.log
+# Runtime state — server writes these on every launch
+server/data/*.json
+server/data/tmdb-images/
+server/logs/
+bin/ffmpeg.exe
+bin/ffprobe.exe
+# Local-only superpowers framework
+.superpowers/
+docs/superpowers/
+# Build artifacts / scratch files
+*.tsbuildinfo
+tmp_dash.html
+# Private/local-only (not part of the public repo)
+CLAUDE.md
+docs/
+Caddyfile
+.claude/
+launcher/bin/
+launcher/obj/
