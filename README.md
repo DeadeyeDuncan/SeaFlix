@@ -1,10 +1,18 @@
+<p align="center">
+  <img src="client/public/pirate-flag.webp" alt="SeaFlix pirate flag" width="380"/>
+</p>
+
 # SeaFlix
 
 A Netflix-style media browser for your local movie and TV collection. Runs entirely on your own machine — no accounts, no cloud, no telemetry. Point it at a folder of video files and get a polished streaming UI with posters, metadata, watch progress, and subtitles.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
-> **Screenshots coming soon.**
+<p align="center">
+  <img src="screenshots/home.jpg" alt="SeaFlix home page — hero banner, Continue Watching, Recently Added rows" width="800"/>
+  <img src="screenshots/show-detail.jpg" alt="SeaFlix show detail page" width="800"/>
+  <img src="screenshots/movies-grid.jpg" alt="SeaFlix movies library grid" width="800"/>
+</p>
 
 ## Features
 
