@@ -62,6 +62,8 @@ build-electron.bat
 
 Produces `dist-electron/win-unpacked/SeaFlix.exe` — a self-contained desktop app that spawns its own server.
 
+Before sharing a build, use a clean checkout without private settings or credentials: `build-electron.bat` copies any local `server/data/` and `.env` into the packaged output.
+
 ### Launcher (optional)
 
 A small WinForms launcher (`launcher/`) provides a themed menu for starting the desktop app or the dev server + Engine Room dashboard:
@@ -77,7 +79,7 @@ dotnet build launcher/TheHighSeas.csproj -c Release
 | TMDB | Posters, ratings, metadata, trailers | [themoviedb.org API](https://www.themoviedb.org/settings/api) (free) |
 | OpenSubtitles | Subtitle search + download | [opensubtitles.com consumers](https://www.opensubtitles.com/consumers) |
 
-Both are entered in the setup wizard or the in-app Settings page, and stored locally in `%APPDATA%/SeaFlix/settings.json`. Without them the app still works with local data.
+Both are entered in the setup wizard or the in-app Settings page and stored locally in `settings.json`. The desktop app uses Electron's user-data directory (normally `%APPDATA%/SeaFlix` on Windows), passed to the server through `SEAFLIX_USER_DATA`. Development/server mode defaults to `server/data/settings.json` unless `SEAFLIX_USER_DATA` is set. Without API keys the app still works with local data.
 
 ## Engine Room
 
